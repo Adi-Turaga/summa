@@ -49,7 +49,8 @@ await copyFile(
 await copyFile("dist-server/index.js", path.join(output, "server.mjs"));
 // Use the official self-contained Node distribution; Fedora's /usr/bin/node
 // can be a small executable linked to a system libnode that other PCs lack.
-const runtimeName = `node-${process.version}-${process.platform}-${process.arch}`;
+const runtimePlatform = process.platform === "win32" ? "win" : process.platform;
+const runtimeName = `node-${process.version}-${runtimePlatform}-${process.arch}`;
 const cache = path.resolve(".package-cache");
 const runtimeDir = path.join(cache, runtimeName);
 await mkdir(cache, { recursive: true });
