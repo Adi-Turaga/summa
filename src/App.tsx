@@ -1,6 +1,8 @@
+import JoinServer from "./components/JoinServer";
+import { RunScope, runScope } from "./core/runs";
 import ProgressBackup from "./components/ProgressBackup";
 import ServerSettings from "./components/ServerSettings";
-import { serverMode } from "./core/server";
+import { serverHost, serverMode } from "./core/server";
 import { useEffect, useState } from "react";
 import { Settings2, Trash2, X } from "lucide-react";
 import { defaults, Session, Settings } from "./core/types";
@@ -20,6 +22,18 @@ import Configuration from "./components/Configuration";
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(structuredClone(defaults));
+  const [tab, setTab] = useState<RunScope>(
+    serverMode() && !serverHost() ? "server" : "local",
+  );
+  const [name, setName] = useState(
+    sessionStorage.getItem("summa.participant-name") ?? "",
+  );
+  const [joining, setJoining] = useState(
+    serverMode() &&
+      !serverHost() &&
+      !sessionStorage.getItem("summa.participant-name"),
+  );
+  const [startAfterJoin, setStartAfterJoin] = useState(false);
   const [sortBy, setSortBy] = useState("recent");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [ready, setReady] = useState(false);
@@ -27,6 +41,9 @@ export default function App() {
   const [configuring, setConfiguring] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState("");
+  const visibleSessions = sessions.filter(
+    (session) => runScope(session) === tab,
+  );
   useEffect(() => {
     document.documentElement.dataset.theme = "dark";
     (async () => {
@@ -109,12 +126,18 @@ export default function App() {
     if (deleting) return;
     setDeleting(true);
     try {
-      if (!(await confirmAction(id ? "Delete this run?" : "Delete all runs?")))
+      if (
+        !(await confirmAction(
+          id ? "Delete this run?" : `Delete all ${tab} runs?`,
+        ))
+      )
         return;
-      if (id) await deleteSession(id);
-      else await resetSessions();
+      if (id) await deleteSession(id, tab);
+      else await resetSessions(tab);
       setSessions((previous) =>
-        id ? previous.filter((session) => session.id !== id) : [],
+        previous.filter((session) =>
+          id ? session.id !== id : runScope(session) !== tab,
+        ),
       );
       setMessage("");
     } catch (error) {
@@ -123,6 +146,35 @@ export default function App() {
       setDeleting(false);
     }
   }
+  function start() {
+    if (tab === "server" && !name) {
+      setStartAfterJoin(true);
+      setJoining(true);
+    } else setPlaying(true);
+  }
+  if (joining)
+    return (
+      <JoinServer
+        initialName={name}
+        onCancel={
+          serverHost()
+            ? () => {
+                setJoining(false);
+                setStartAfterJoin(false);
+              }
+            : undefined
+        }
+        onJoin={(nextName) => {
+          setName(nextName);
+          sessionStorage.setItem("summa.participant-name", nextName);
+          setJoining(false);
+          if (startAfterJoin) {
+            setStartAfterJoin(false);
+            setPlaying(true);
+          }
+        }}
+      />
+    );
   if (playing)
     return (
       <SessionView
@@ -133,6 +185,8 @@ export default function App() {
           sound: false,
         }}
         type="game"
+        scope={tab}
+        participantName={tab === "server" ? name : undefined}
         onFinish={complete}
         onActive={() => {}}
         weaknesses={{}}
@@ -175,17 +229,47 @@ export default function App() {
         </>
       ) : (
         <>
+          <div className="history-tabs" role="tablist" aria-label="Run history">
+            {(["local", "server"] as const).map((scope) => (
+              <button
+                key={scope}
+                role="tab"
+                aria-selected={tab === scope}
+                onClick={() => setTab(scope)}
+              >
+                {scope === "local" ? "Local" : "Server"}
+              </button>
+            ))}
+          </div>
+          {tab === "server" && name && (
+            <div className="participant">
+              <span>{name}</span>
+              <button
+                onClick={() => {
+                  setStartAfterJoin(false);
+                  setJoining(true);
+                }}
+              >
+                Change name
+              </button>
+            </div>
+          )}
+          {tab === "server" && !serverMode() && (
+            <p className="muted">
+              Open the installed Summa app to use server runs.
+            </p>
+          )}
           <div className="history-actions">
             <button
               className="start-button"
-              disabled={deleting}
-              onClick={() => setPlaying(true)}
+              disabled={deleting || (tab === "server" && !serverMode())}
+              onClick={start}
             >
               Start
             </button>
             <button
               className="clear-runs"
-              disabled={deleting || sessions.length === 0}
+              disabled={deleting || visibleSessions.length === 0}
               onClick={() => void removeRuns()}
             >
               Delete all runs
@@ -212,7 +296,7 @@ export default function App() {
               </tr>
             </thead>
             <tbody>
-              {[...sessions]
+              {[...visibleSessions]
                 .sort(
                   (a, b) =>
                     (sortBy === "solved"
@@ -230,6 +314,11 @@ export default function App() {
                           hour: "numeric",
                           minute: "2-digit",
                         })}
+                        {tab === "server" && (
+                          <span className="run-name">
+                            {session.participantName}
+                          </span>
+                        )}
                         <span className="run-difficulty">
                           {session.settings.difficulty === "Custom"
                             ? "Hard"
@@ -240,7 +329,9 @@ export default function App() {
                       <td>
                         <strong>{stats.correct}</strong>
                       </td>
-                      <td>{stats.cpm.toFixed(1)}</td>
+                      <td>
+                        <strong>{stats.cpm.toFixed(1)}</strong>
+                      </td>
                       <td>
                         <button
                           className="icon-button delete-run"
@@ -254,7 +345,7 @@ export default function App() {
                     </tr>
                   );
                 })}
-              {!sessions.length && (
+              {!visibleSessions.length && (
                 <tr>
                   <td colSpan={5} className="empty">
                     No attempts yet.

@@ -45,3 +45,18 @@ it("deletes only the selected run and its recovery checkpoint", async () => {
   expect(localStorage.getItem("summa.active")).toBeNull();
   await resetSessions();
 });
+
+it("clears one history scope without deleting the other", async () => {
+  const server: Session = {
+    ...s,
+    id: "named-server",
+    scope: "server",
+    participantName: "Alice",
+  };
+  await saveSession(s);
+  await saveSession(server);
+  await resetSessions("local");
+  expect(await loadSessions()).toEqual([server]);
+  await resetSessions("server");
+  expect(await loadSessions()).toEqual([]);
+});

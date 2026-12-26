@@ -13,8 +13,12 @@ export default function SessionView({
   onActive,
   weaknesses,
   autoStart = false,
+  scope = "local",
+  participantName,
 }: {
   autoStart?: boolean;
+  scope?: "local" | "server";
+  participantName?: string;
   settings: Settings;
   type: "game" | "practice";
   onFinish: (s: Session) => void;
@@ -64,6 +68,8 @@ export default function SessionView({
       finishing.current = false;
       session.current = {
         id: newId(),
+        scope,
+        ...(scope === "server" ? { participantName } : {}),
         type,
         startedAt: new Date().toISOString(),
         duration: type === "game" ? settings.duration : 0,

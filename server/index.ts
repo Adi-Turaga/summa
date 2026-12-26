@@ -1,3 +1,4 @@
+import { runScope, participantName } from "../src/core/runs";
 import {
   createServer,
   IncomingMessage,
@@ -164,8 +165,7 @@ export async function createSumma(options: {
           `Bearer ${host ? adminToken : clientToken}`
         )
           return json(res, 401, {
-            error:
-              "Open the connection link from your laptop’s Server settings.",
+            error: "Scan the QR code from your laptop’s Server settings.",
           });
         if (url.pathname === "/api/server") {
           if (!host)
@@ -190,21 +190,57 @@ export async function createSumma(options: {
           }
         }
         if (url.pathname === "/api/sessions") {
-          if (req.method === "GET") return json(res, 200, data.sessions);
+          if (req.method === "GET")
+            return json(
+              res,
+              200,
+              host
+                ? data.sessions
+                : data.sessions.filter((s) => runScope(s) === "server"),
+            );
           if (req.method === "POST") {
             const session = await body(req);
+            if (!host && runScope(session) !== "server")
+              return json(res, 403, {
+                error: "Only server runs can be uploaded from a guest.",
+              });
+            if (runScope(session) === "server")
+              session.participantName = participantName(
+                session.participantName,
+              );
             validateImport({ settings: defaults, sessions: [session] });
-            await persist((current) => ({
-              ...current,
-              sessions: [
-                ...current.sessions.filter((s) => s.id !== session.id),
-                session,
-              ],
-            }));
+            await persist((current) => {
+              const existing = current.sessions.find(
+                (s) => s.id === session.id,
+              );
+              if (!host && existing && runScope(existing) !== "server")
+                throw Object.assign(Error("Cannot overwrite a local run."), {
+                  status: 403,
+                });
+              return {
+                ...current,
+                sessions: [
+                  ...current.sessions.filter((s) => s.id !== session.id),
+                  session,
+                ],
+              };
+            });
             return json(res, 200, { saved: true });
           }
           if (req.method === "DELETE") {
-            await persist((current) => ({ ...current, sessions: [] }));
+            const scope = url.searchParams.get("scope");
+            if (scope !== null && scope !== "local" && scope !== "server")
+              return json(res, 400, { error: "Invalid run scope." });
+            if (!host && scope === "local")
+              return json(res, 403, { error: "Local runs are private." });
+            await persist((current) => ({
+              ...current,
+              sessions: current.sessions.filter((s) =>
+                host
+                  ? !!scope && runScope(s) !== scope
+                  : runScope(s) !== "server",
+              ),
+            }));
             return json(res, 200, { deleted: true });
           }
         }
@@ -215,10 +251,21 @@ export async function createSumma(options: {
           const id = decodeURIComponent(
             url.pathname.slice("/api/sessions/".length),
           );
-          await persist((current) => ({
-            ...current,
-            sessions: current.sessions.filter((s) => s.id !== id),
-          }));
+          await persist((current) => {
+            if (
+              !host &&
+              current.sessions.some(
+                (s) => s.id === id && runScope(s) !== "server",
+              )
+            )
+              throw Object.assign(Error("Local runs are private."), {
+                status: 403,
+              });
+            return {
+              ...current,
+              sessions: current.sessions.filter((s) => s.id !== id),
+            };
+          });
           return json(res, 200, { deleted: true });
         }
         return json(res, 404, { error: "Not found" });

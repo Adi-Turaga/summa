@@ -1,4 +1,5 @@
-import { serverMode, serverRequest } from "./server";
+import { RunScope, runScope, participantName } from "./runs";
+import { serverHost, serverMode, serverRequest } from "./server";
 import { defaults, Session, Settings } from "./types";
 import { validateSettings } from "./preferences";
 import { native, notify } from "./platform";
@@ -7,11 +8,20 @@ interface SQL {
   select<T>(query: string, values?: unknown[]): Promise<T>;
 }
 let db: SQL | null = null;
+const localSessions = (): Session[] =>
+  JSON.parse(localStorage.getItem("summa.sessions") ?? "[]");
 export function pendingSessions(): Session[] {
   return JSON.parse(localStorage.getItem("summa.pending-sessions") ?? "[]");
 }
 async function flushPendingSessions() {
   for (const session of pendingSessions()) {
+    // Old phone uploads predate named server runs; keep them queued until joining.
+    if (!serverHost() && runScope(session) === "local") {
+      const name = sessionStorage.getItem("summa.participant-name");
+      if (!name) continue;
+      session.scope = "server";
+      session.participantName = participantName(name);
+    }
     await serverRequest("sessions", "POST", session);
     localStorage.setItem(
       "summa.pending-sessions",
@@ -64,7 +74,8 @@ export async function saveSettings(settings: Settings) {
 export async function loadSessions(): Promise<Session[]> {
   if (serverMode()) {
     await flushPendingSessions();
-    return serverRequest<Session[]>("sessions");
+    const shared = await serverRequest<Session[]>("sessions");
+    return serverHost() ? shared : [...localSessions(), ...shared];
   }
   return db
     ? (await db.select<{ data: string }[]>("SELECT data FROM sessions")).map(
@@ -73,7 +84,7 @@ export async function loadSessions(): Promise<Session[]> {
     : JSON.parse(localStorage.getItem("summa.sessions") || "[]");
 }
 export async function saveSession(s: Session) {
-  if (serverMode()) {
+  if (serverMode() && (serverHost() || runScope(s) === "server")) {
     localStorage.setItem(
       "summa.pending-sessions",
       JSON.stringify([
@@ -108,15 +119,15 @@ export async function saveSession(s: Session) {
       [key, s.attempts.filter((a) => a.correct).length],
     );
   } else {
-    const all = await loadSessions();
+    const all = localSessions();
     localStorage.setItem(
       "summa.sessions",
       JSON.stringify([...all.filter((x) => x.id !== s.id), s]),
     );
   }
 }
-export async function deleteSession(id: string) {
-  if (serverMode()) {
+export async function deleteSession(id: string, scope: RunScope = "local") {
+  if (serverMode() && (serverHost() || scope === "server")) {
     await serverRequest("sessions/" + encodeURIComponent(id), "DELETE");
     localStorage.setItem(
       "summa.pending-sessions",
@@ -133,7 +144,7 @@ export async function deleteSession(id: string) {
     await db.execute("DELETE FROM records");
     for (const session of await loadSessions()) await saveSession(session);
   } else {
-    const all = await loadSessions();
+    const all = localSessions();
     localStorage.setItem(
       "summa.sessions",
       JSON.stringify(all.filter((session) => session.id !== id)),
@@ -143,19 +154,38 @@ export async function deleteSession(id: string) {
   if (recovery && (JSON.parse(recovery) as Session).id === id)
     localStorage.removeItem("summa.active");
 }
-export async function resetSessions() {
-  if (serverMode()) {
-    await serverRequest("sessions", "DELETE");
-    localStorage.removeItem("summa.active");
-    localStorage.removeItem("summa.pending-sessions");
-    return;
+export async function resetSessions(scope?: RunScope) {
+  if (serverMode() && (serverHost() || scope !== "local")) {
+    await serverRequest(
+      "sessions" + (scope ? "?scope=" + scope : ""),
+      "DELETE",
+    );
+    localStorage.setItem(
+      "summa.pending-sessions",
+      JSON.stringify(
+        pendingSessions().filter((s) => scope && runScope(s) !== scope),
+      ),
+    );
+  } else if (db) {
+    if (scope) {
+      for (const session of await loadSessions())
+        if (runScope(session) === scope) await deleteSession(session.id, scope);
+    } else {
+      await db.execute("DELETE FROM attempts");
+      await db.execute("DELETE FROM sessions");
+      await db.execute("DELETE FROM records");
+    }
+  } else {
+    localStorage.setItem(
+      "summa.sessions",
+      JSON.stringify(
+        localSessions().filter((s) => scope && runScope(s) !== scope),
+      ),
+    );
   }
-  if (db) {
-    await db.execute("DELETE FROM attempts");
-    await db.execute("DELETE FROM sessions");
-    await db.execute("DELETE FROM records");
-  } else localStorage.removeItem("summa.sessions");
-  localStorage.removeItem("summa.active");
+  const active = localStorage.getItem("summa.active");
+  if (active && (!scope || runScope(JSON.parse(active)) === scope))
+    localStorage.removeItem("summa.active");
 }
 export async function download(
   name: string,
@@ -210,6 +240,10 @@ export function validateImport(data: unknown): {
       !Array.isArray(s.attempts)
     )
       throw Error("Invalid session data.");
+    if (s.scope !== undefined && s.scope !== "local" && s.scope !== "server")
+      throw Error("Invalid run scope.");
+    if (s.scope === "server" || s.participantName !== undefined)
+      participantName(s.participantName);
     validateSettings(s.settings);
     for (const a of s.attempts)
       if (

@@ -34,6 +34,8 @@ export interface Attempt extends Problem {
   timestamp: string;
 }
 export interface Session {
+  scope?: "local" | "server";
+  participantName?: string;
   id: string;
   type: "game" | "practice";
   startedAt: string;

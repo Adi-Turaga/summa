@@ -76,6 +76,8 @@ test("toggle controls LAN listener; authenticated phone runs persist across rest
   const settings = await (await request("settings")).json();
   const run = {
     id: "phone-one",
+    scope: "server",
+    participantName: "Alice",
     type: "game",
     startedAt: new Date().toISOString(),
     duration: 60,
@@ -87,6 +89,23 @@ test("toggle controls LAN listener; authenticated phone runs persist across rest
     (await request("sessions", "POST", { ...run, elapsed: -1 }, key, phone))
       .status,
     400,
+  );
+  assert.equal(
+    (
+      await request(
+        "sessions",
+        "POST",
+        { ...run, participantName: "   " },
+        key,
+        phone,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (await request("sessions", "POST", { ...run, scope: "local" }, key, phone))
+      .status,
+    403,
   );
   const responses = await Promise.all(
     Array.from({ length: 8 }, (_, i) =>
@@ -104,6 +123,41 @@ test("toggle controls LAN listener; authenticated phone runs persist across rest
   );
   await request("sessions/phone-one", "DELETE", undefined, key, phone);
   assert.equal((await (await request("sessions")).json()).length, 8);
+  const local = {
+    ...run,
+    id: "private-local",
+    scope: "local",
+    participantName: undefined,
+  };
+  assert.equal((await request("sessions", "POST", local)).status, 200);
+  assert.equal(
+    (await (await request("sessions", "GET", undefined, key, phone)).json())
+      .length,
+    8,
+  );
+  assert.equal(
+    (await request("sessions/private-local", "DELETE", undefined, key, phone))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await request("sessions", "POST", { ...run, id: local.id }, key, phone))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await request("sessions?scope=local", "DELETE", undefined, key, phone))
+      .status,
+    403,
+  );
+  await request("sessions?scope=local", "DELETE");
+  assert.equal((await (await request("sessions")).json()).length, 8);
+  await request("sessions", "POST", local);
+  await request("sessions?scope=server", "DELETE", undefined, key, phone);
+  assert.deepEqual(
+    (await (await request("sessions")).json()).map((s) => s.id),
+    [local.id],
+  );
   await request("server", "PUT", { enabled: false });
   assert.equal(app.state().enabled, false);
   await assert.rejects(fetch(phone + "/"));
@@ -118,7 +172,7 @@ test("toggle controls LAN listener; authenticated phone runs persist across rest
   base = `http://127.0.0.1:${app.port}`;
   token = (await runtime()).token;
   assert.equal(app.state().enabled, false);
-  assert.equal((await (await request("sessions")).json()).length, 8);
+  assert.equal((await (await request("sessions")).json()).length, 1);
   await request("sessions", "DELETE");
   assert.deepEqual(await (await request("sessions")).json(), []);
 });

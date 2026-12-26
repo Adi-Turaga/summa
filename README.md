@@ -27,14 +27,17 @@ The archive is `release/summa-<platform>-<architecture>.tar.gz`. Packaging downl
 
 1. Open the installed Summa app on the laptop.
 2. Open **Settings** and turn **Server** on.
-3. Open the displayed connection link on your phone, using the same Wi-Fi as the laptop. Include the `#key=...` portion of the link.
-4. Complete runs on either device. Both devices use the laptop's saved history, which refreshes automatically.
+3. Scan the displayed QR code with your phone's camera, using the same Wi-Fi as the laptop.
+4. Enter your name and choose **Join**. Completed runs appear in the **Server** tab with that name.
+5. The laptop's **Local** tab keeps its own runs separate. To participate in the shared history from the laptop, choose **Server**, start a run, and enter a name when asked.
 
 Turning Server off closes the LAN listener immediately. Laptop use keeps working. The LAN listener starts **off** whenever the local service starts. It only listens on port **1422** while enabled. The local desktop service listens on `127.0.0.1:1421`; it is not exposed to the network.
 
-Keep the laptop awake and connected. The service continues running after the app window closes, so phone access continues while Server is on. To stop sharing, turn the switch off on the laptop. The connection key changes when the service restarts; reopen the new link on your phone then.
+Keep the laptop awake and connected. The service continues running after the app window closes, so phone access continues while Server is on. To stop sharing, turn the switch off on the laptop. The connection key changes when the service restarts; scan the new QR code on your phone then.
 
-The phone browser does not require an installed app. The desktop code supports Linux, Windows, and macOS; iOS and Android can connect through their browsers. The phone cannot control the server switch. Settings, history, and deletions are shared among devices connected to the same laptop. There are no separate user accounts.
+The phone browser does not require an installed app. The desktop code supports Linux, Windows, and macOS; iOS and Android can connect through their browsers. The phone cannot control the server switch. Server runs are shared among connected devices. Local runs are private: laptop Local runs stay on the laptop, and phone Local runs stay in that phone browser. Guests cannot read, overwrite, or delete laptop Local runs through the API. **Delete all runs** applies only to the selected tab. Existing runs from before the tabs were introduced remain in Local.
+
+Each new guest is asked for a name. **Change name** allows another person to use the same device without changing the names on past runs. Names are display labels, not separate user accounts. Difficulty settings remain shared among connected devices. Score and rate values are bold in both tabs.
 
 If the phone loses its connection while the page is still open, completed runs are queued in that browser's local storage and retried when it reconnects. Do not clear browser storage before unsaved runs sync. A newly opened page still needs the laptop available to load the app; this is not an offline-installable phone PWA.
 
@@ -48,11 +51,11 @@ sudo firewall-cmd --add-port=1422/tcp
 
 Use `--permanent` and reload firewalld if you want the firewall rule to survive a reboot. The server switch still closes the listener when off. Some guest Wi-Fi networks isolate devices and will prevent phone-to-laptop access.
 
-The connection link grants access to run history and deletion. It uses a random access key, origin checks, host checks, and authenticated API requests, but local-network HTTP is **not encrypted**. Use trusted Wi-Fi. Do not port-forward this service onto the public internet. An internet deployment would need HTTPS and an account/access model.
+The QR code contains the connection address and access key and is generated locally. Scanning it grants access to shared Server history and deletion. It uses a random access key, origin checks, host checks, and authenticated API requests, but local-network HTTP is **not encrypted**. Use trusted Wi-Fi. Do not port-forward this service onto the public internet. An internet deployment would need HTTPS and an account/access model.
 
 ## Your data
 
-The laptop stores progress in `progress.json`, with serialized writes and atomic file replacement. Concurrent phone/laptop saves are merged by run ID, so retries do not create duplicate runs.
+The laptop stores progress in `progress.json`, with serialized writes and atomic file replacement. Concurrent phone/laptop saves are merged by run ID, so retries do not create duplicate runs. Server records include the participant name and run scope; these fields are retained in backups.
 
 Default storage locations:
 

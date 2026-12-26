@@ -1,3 +1,4 @@
+import JoinCode from "./JoinCode";
 import { useEffect, useState } from "react";
 import {
   serverHost,
@@ -75,29 +76,21 @@ export default function ServerSettings() {
       </div>
       <p className="muted">
         {state.enabled
-          ? "On · Open a link below on your phone using the same Wi-Fi."
+          ? "On · Scan a QR code with your phone using the same Wi-Fi."
           : "Off · Runs stay on this laptop. Turn on to connect your phone."}
       </p>
-      {state.urls.map((url) => (
-        <a
-          className="connection-link"
-          key={url}
-          href={url}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {url}
-        </a>
-      ))}
+      <div className="join-codes">
+        {state.urls.map((url) => (
+          <JoinCode key={url} url={url} />
+        ))}
+      </div>
       {state.enabled && !state.urls.length && (
-        <p className="muted">
-          Connect the laptop to Wi-Fi to get a connection link.
-        </p>
+        <p className="muted">Connect the laptop to Wi-Fi to get a QR code.</p>
       )}
       {state.enabled && (
         <p className="muted">
-          Keep the laptop awake. Anyone with this link can view and delete runs.
-          Local-network HTTP is intended for trusted Wi-Fi.
+          Keep the laptop awake. Anyone who scans this code can view and delete
+          server runs. Local-network HTTP is intended for trusted Wi-Fi.
         </p>
       )}
       {error && (
