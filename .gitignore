@@ -1,0 +1,17 @@
+node_modules/
+dist/
+*.tsbuildinfo
+src-tauri/target/
+src-tauri/gen/
+playwright-report/
+test-results/
+.DS_Store
+release/
+dist-server/
+*.log
+.env
+.env.*
+*.db
+*.db-*
+progress.json*
+.package-cache/

@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+launcher_path=$(readlink -f -- "$0")
+app_dir=$(CDPATH= cd -- "$(dirname -- "$launcher_path")" && pwd)
+exec "$app_dir/node" "$app_dir/desktop-launch.mjs"
