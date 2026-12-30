@@ -2,6 +2,10 @@
 
 Minimal mental arithmetic practice with optional laptop-hosted run storage. Black background, an arithmetic problem, and an answer field. Correct answers advance automatically; incorrect answers stay on the question.
 
+## Timed and practice modes
+
+Choose **Timed** or **Practice · untimed** from the Mode selector before pressing Start. Both use the same difficulty, operations, operand ranges, and negative-answer setting. Practice has no deadline and shows elapsed time instead of a countdown. Press **Finish** to save it; its history row is marked Practice. Timed mode ends at the configured duration. Both modes work with Local and Server history, including guest names.
+
 ## Desktop installation
 
 The desktop package includes its own Node runtime and production web assets. You do **not** need Node.js, npm, or a dev server installed to run a package. Google Chrome or Chromium is required for the separate app window.

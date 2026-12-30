@@ -34,6 +34,7 @@ export default function App() {
       !sessionStorage.getItem("summa.participant-name"),
   );
   const [startAfterJoin, setStartAfterJoin] = useState(false);
+  const [runType, setRunType] = useState<"game" | "practice">("game");
   const [sortBy, setSortBy] = useState("recent");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [ready, setReady] = useState(false);
@@ -184,7 +185,7 @@ export default function App() {
           countdown: false,
           sound: false,
         }}
-        type="game"
+        type={runType}
         scope={tab}
         participantName={tab === "server" ? name : undefined}
         onFinish={complete}
@@ -259,6 +260,19 @@ export default function App() {
               Open the installed Summa app to use server runs.
             </p>
           )}
+          <label className="mode-control">
+            Mode
+            <select
+              aria-label="Mode"
+              value={runType}
+              onChange={(event) =>
+                setRunType(event.target.value as "game" | "practice")
+              }
+            >
+              <option value="game">Timed</option>
+              <option value="practice">Practice · untimed</option>
+            </select>
+          </label>
           <div className="history-actions">
             <button
               className="start-button"
@@ -325,7 +339,12 @@ export default function App() {
                             : session.settings.difficulty}
                         </span>
                       </td>
-                      <td>{(session.elapsed / 1000).toFixed(1)}s</td>
+                      <td>
+                        {(session.elapsed / 1000).toFixed(1)}s
+                        {session.type === "practice" && (
+                          <span className="run-mode">Practice</span>
+                        )}
+                      </td>
                       <td>
                         <strong>{stats.correct}</strong>
                       </td>

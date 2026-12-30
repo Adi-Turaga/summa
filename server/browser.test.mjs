@@ -123,7 +123,23 @@ test(
     await phone.getByRole("button", { name: "Change name" }).click();
     await phone.getByLabel("Name", { exact: true }).fill("Bob");
     await phone.getByRole("button", { name: "Join", exact: true }).click();
+    await phone.getByLabel("Mode", { exact: true }).selectOption("practice");
     await run(phone);
+    await expect(phone.locator(".run-mode")).toHaveText("Practice");
+    await expect
+      .poll(
+        async () =>
+          (await disk()).find((session) => session.participantName === "Bob")
+            ?.type,
+      )
+      .toBe("practice");
+    const savedRuns = await disk();
+    const bob = savedRuns.find((session) => session.participantName === "Bob");
+    const alice = savedRuns.find(
+      (session) => session.participantName === "Alice",
+    );
+    assert.equal(bob.duration, 0);
+    assert.deepEqual(bob.settings, alice.settings);
     await expect(phone.locator(".run-name")).toHaveText(["Bob", "Alice"]);
     await phone.screenshot({
       path: "test-results/phone-server-runs.png",

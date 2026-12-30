@@ -91,6 +91,36 @@ describe("complete training workflows", () => {
       skipped: 0,
     });
   });
+  it("practice stays running beyond the timed duration and saves the same difficulty", async () => {
+    const done = vi.fn();
+    const settings = { ...defaults, duration: 5 };
+    render(
+      <SessionView
+        settings={settings}
+        type="practice"
+        onFinish={done}
+        onActive={() => {}}
+        weaknesses={{}}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start practicing" }));
+    act(() => vi.advanceTimersByTime(65000));
+    expect(done).not.toHaveBeenCalled();
+    expect(document.querySelector(".live-metrics")).toHaveTextContent(
+      "Elapsed: 65",
+    );
+    const input = screen.getByRole("textbox", { name: "Your answer" });
+    fireEvent.change(input, { target: { value: answer() } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Finish session" }));
+    });
+    const session = done.mock.calls[0][0] as Session;
+    expect(session.type).toBe("practice");
+    expect(session.duration).toBe(0);
+    expect(session.elapsed).toBe(65000);
+    expect(session.settings).toEqual(settings);
+    expect(summarize(session).correct).toBe(1);
+  });
   it("countdown does not consume session time", () => {
     const done = vi.fn();
     render(

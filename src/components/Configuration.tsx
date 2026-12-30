@@ -32,7 +32,7 @@ export default function Configuration({
           <div className="config-block">
             <label>
               <Timer size={16} />
-              Session duration
+              Timed session duration
             </label>
             <div className="segmented">
               {[30, 60, 90, 120, 300].map((n) => (

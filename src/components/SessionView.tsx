@@ -56,7 +56,7 @@ export default function SessionView({
   function begin() {
     try {
       queue.current = new ProblemQueue(
-        { ...settings, adaptive: type === "practice" && settings.adaptive },
+        { ...settings, adaptive: false },
         weaknesses,
       );
       clock.current = new SessionClock();
@@ -336,8 +336,10 @@ export default function SessionView({
         <button
           className="session-close icon-button"
           aria-label="Finish session"
+          title="Finish and save session"
           onClick={finish}
         >
+          {type === "practice" && <span>Finish</span>}
           <X size={22} />
         </button>
       )}
@@ -353,7 +355,7 @@ export default function SessionView({
         <div className="question">
           <div className="live-metrics">
             <p>
-              Time:{" "}
+              {type === "game" ? "Time" : "Elapsed"}:{" "}
               {type === "game"
                 ? Math.ceil(Math.max(0, settings.duration - elapsed / 1000))
                 : Math.floor(elapsed / 1000)}

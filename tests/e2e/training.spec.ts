@@ -139,3 +139,38 @@ test("run difficulty labels include Custom as Hard", async ({ page }) => {
     "Easy",
   ]);
 });
+
+test("practice shares difficulty with timed runs and persists without a deadline", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Hard", exact: true }).click();
+  await page.getByRole("button", { name: "Close settings" }).click();
+  await page.getByLabel("Mode", { exact: true }).selectOption("practice");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.locator(".live-metrics")).toContainText("Elapsed:");
+  await expect(page.getByRole("button", { name: "Finish session" })).toHaveText(
+    "Finish",
+  );
+  await page.getByRole("button", { name: "Finish session" }).click();
+  await expect(page.locator(".run-mode")).toHaveText("Practice");
+  await expect(page.locator(".run-difficulty")).toHaveText("Hard");
+  await page.getByLabel("Mode", { exact: true }).selectOption("game");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.locator(".live-metrics")).toContainText("Time:");
+  await page.getByRole("button", { name: "Finish session" }).click();
+  await page.reload();
+  await expect(page.locator(".history tbody tr")).toHaveCount(2);
+  await expect(page.locator(".run-difficulty")).toHaveText(["Hard", "Hard"]);
+  await expect(page.locator(".run-mode")).toHaveCount(1);
+  const sessions = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("summa.sessions")!),
+  );
+  expect(sessions.map((session: { type: string }) => session.type)).toEqual([
+    "practice",
+    "game",
+  ]);
+  expect(sessions[0].duration).toBe(0);
+  expect(sessions[0].settings).toEqual(sessions[1].settings);
+});

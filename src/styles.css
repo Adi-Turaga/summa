@@ -495,3 +495,20 @@ button:disabled {
 .join-server .start-button {
   margin-bottom: 0;
 }
+.mode-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #888;
+  font-size: 13px;
+  margin-bottom: 24px;
+}
+.run-mode {
+  display: block;
+  color: #888;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.session-close {
+  gap: 8px;
+}
